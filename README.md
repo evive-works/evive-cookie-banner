@@ -15,7 +15,14 @@ service.
   Withdrawing analytics removes the `_ga*`, `_gid` and `_gat*` cookies and sets consent back to denied.
 - **Choice storage:** the first-party cookie `evive_consent` (necessary, 180 days). Raising the "Consent revision"
   setting asks every visitor again.
-- **Languages:** English, Dutch, or the browser language.
+- **Languages:** the site's own WordPress language (default for new installs; on a Multisite each language site
+  speaks its own), English, Dutch, or the browser language.
+- **Marketing (optional):** a Marketing category for ad platforms set up in Tag Manager (Google Ads, Meta, LinkedIn).
+  Google Consent Mode's `ad_storage`, `ad_user_data` and `ad_personalization` are granted only after Marketing consent;
+  withdrawing removes the usual ad cookies (`_gcl_*`, `_fbp`, `_fbc`, `li_fat_id`, `_uet*`). Switching it on asks
+  visitors who already chose once more. Off by default: nothing changes.
+- **Looks like the site:** colours and font follow the theme's presets (evive-base: base, contrast, muted, border,
+  primary, primary-contrast, body font); other themes get neutral colours.
 - **For other code:** `window.eviveConsent.get('analytics'|'media')`, `.open()`, `.set({...})`, and the event
   `evive:consent` on `document`. `window.invaiseCheckoutAnalyticsConsent` follows the analytics choice for the
   invAIse Checkout plugin.

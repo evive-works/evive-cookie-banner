@@ -6,12 +6,13 @@ if (!defined('ABSPATH')) exit;
 function evive_cb_defaults() {
     return [
         'mode'        => 'preview', // off | preview | live
-        'language'    => 'en',      // en | nl | auto (browser language)
+        'language'    => 'site',    // site (WordPress language of this site, #397) | en | nl | auto (browser language)
         'gtm_id'      => '',        // GTM-XXXXXXX, loaded only after analytics consent
         'privacy_url' => '',        // empty: WordPress' own privacy policy page
         'revision'    => 1,         // raise to ask every visitor again (e.g. new cookies)
         'block_media' => 1,         // hold back YouTube/Vimeo embeds until the visitor loads them
         'purpose'     => 'sales',   // visitors | leads | sales: what the banner says analytics is for (#750)
+        'marketing'   => 0,         // Marketing category (ad platforms in GTM); off: nothing changes (#397)
     ];
 }
 
@@ -26,12 +27,13 @@ function evive_cb_sanitize($in) {
     $gtm = strtoupper(trim((string) ($in['gtm_id'] ?? '')));
     return [
         'mode'        => in_array($in['mode'] ?? '', ['off', 'preview', 'live'], true) ? $in['mode'] : $d['mode'],
-        'language'    => in_array($in['language'] ?? '', ['en', 'nl', 'auto'], true) ? $in['language'] : $d['language'],
+        'language'    => in_array($in['language'] ?? '', ['site', 'en', 'nl', 'auto'], true) ? $in['language'] : $d['language'],
         'gtm_id'      => preg_match('/^GTM-[A-Z0-9]{4,12}$/', $gtm) ? $gtm : '',
         'privacy_url' => esc_url_raw(trim((string) ($in['privacy_url'] ?? ''))),
         'revision'    => max(1, (int) ($in['revision'] ?? 1)),
         'block_media' => empty($in['block_media']) ? 0 : 1,
         'purpose'     => in_array($in['purpose'] ?? '', ['visitors', 'leads', 'sales'], true) ? $in['purpose'] : $d['purpose'],
+        'marketing'   => empty($in['marketing']) ? 0 : 1,
     ];
 }
 
@@ -65,7 +67,7 @@ function evive_cb_render_settings() {
                 </td></tr>
                 <tr><th scope="row">Language</th><td>
                     <select name="<?php echo esc_attr($f('language')); ?>">
-                        <?php foreach (['en' => 'English', 'nl' => 'Nederlands', 'auto' => 'Browser language (NL or EN)'] as $v => $l): ?>
+                        <?php foreach (['site' => 'Language of this site (WordPress setting)', 'en' => 'English', 'nl' => 'Nederlands', 'auto' => 'Browser language (NL or EN)'] as $v => $l): ?>
                             <option value="<?php echo esc_attr($v); ?>" <?php selected($o['language'], $v); ?>><?php echo esc_html($l); ?></option>
                         <?php endforeach; ?>
                     </select>
@@ -84,6 +86,10 @@ function evive_cb_render_settings() {
                 </td></tr>
                 <tr><th scope="row">Privacy policy URL</th><td>
                     <input type="url" class="regular-text" name="<?php echo esc_attr($f('privacy_url')); ?>" value="<?php echo esc_attr($o['privacy_url']); ?>" placeholder="<?php echo esc_attr(get_privacy_policy_url()); ?>">
+                </td></tr>
+                <tr><th scope="row">Marketing</th><td>
+                    <label><input type="checkbox" name="<?php echo esc_attr($f('marketing')); ?>" value="1" <?php checked($o['marketing'], 1); ?>> Show a Marketing category (ad platforms such as Google Ads, Meta, LinkedIn, set up in Tag Manager)</label>
+                    <p class="description">Only switch this on when Tag Manager really has marketing tags. Visitors who already chose are asked again once. Google's ad_storage, ad_user_data and ad_personalization are granted only after Marketing consent.</p>
                 </td></tr>
                 <tr><th scope="row">Video embeds</th><td>
                     <label><input type="checkbox" name="<?php echo esc_attr($f('block_media')); ?>" value="1" <?php checked($o['block_media'], 1); ?>> Hold back YouTube/Vimeo until the visitor loads them</label>

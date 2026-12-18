@@ -5,7 +5,8 @@
  * - Media: YouTube/Vimeo iframes arrive with src="about:blank" (see the PHP side) and only get their
  *   real address after consent, or when the visitor clicks "Load video" on one of them.
  * - window.invaiseCheckoutAnalyticsConsent follows the analytics choice (invAIse Checkout plugin).
- * - API: window.eviveConsent.get(category), .open(), .set({analytics, media}); event "evive:consent". */
+ * - Marketing (optional per site, #397): ad_storage / ad_user_data / ad_personalization only after Marketing consent.
+ * - API: window.eviveConsent.get(category), .open(), .set({analytics, media, marketing}); event "evive:consent". */
 (function () {
   'use strict';
   var cfg = window.eviveCookieBannerConfig || {};
@@ -28,6 +29,9 @@
       analyticsText: 'Google Analytics, via Google Tag Manager: which pages are visited and which channels bring {goal}. Sets the cookies _ga and _ga_*.',
       media: 'External media',
       mediaText: 'Videos from YouTube or Vimeo. These platforms set their own cookies when a video loads.',
+      marketing: 'Marketing',
+      marketingText: 'Advertising platforms such as Google Ads, Meta and LinkedIn: to measure which ads bring visitors and enquiries, and to show relevant ads. These platforms set their own cookies.',
+      marketingSentence: 'With your permission we also use marketing cookies to measure our ads.',
       always: 'Always on',
       dialog: 'Cookie choice',
       videoText: 'This video is hosted on {host}. Loading it sends your IP address to {host}, and it may set cookies.',
@@ -48,6 +52,9 @@
       analyticsText: 'Google Analytics, via Google Tag Manager: welke pagina’s bezocht worden en welke kanalen {goal} opleveren. Plaatst de cookies _ga en _ga_*.',
       media: 'Externe media',
       mediaText: 'Video’s van YouTube of Vimeo. Deze platforms plaatsen hun eigen cookies zodra een video laadt.',
+      marketing: 'Marketing',
+      marketingText: 'Advertentieplatforms zoals Google Ads, Meta en LinkedIn: om te meten welke advertenties bezoekers en aanvragen opleveren, en om relevante advertenties te tonen. Deze platforms plaatsen hun eigen cookies.',
+      marketingSentence: 'Met je toestemming gebruiken we ook marketingcookies om onze advertenties te meten.',
       always: 'Altijd aan',
       dialog: 'Cookiekeuze',
       videoText: 'Deze video staat op {host}. Bij het laden gaat je IP-adres naar {host} en kunnen cookies worden geplaatst.',
@@ -56,6 +63,7 @@
   };
   var lang = cfg.language === 'auto'
     ? (/^nl\b/i.test(navigator.language || '') ? 'nl' : 'en')
+    : cfg.language === 'site' ? (cfg.siteLanguage === 'nl' ? 'nl' : 'en') // evive #397: the site's own language
     : (cfg.language === 'nl' ? 'nl' : 'en');
   var T = TEXTS[lang];
   // evive #750: what analytics is for on this site (Settings → Analytics purpose).
@@ -65,6 +73,9 @@
   };
   var goal = GOALS[lang][cfg.purpose] || GOALS[lang].sales;
   ['text', 'textNoMedia', 'analyticsText'].forEach(function (k) { T[k] = T[k].replace('{goal}', goal); });
+  // evive #397: Marketing category (only when the site switched it on).
+  var MKT = !!cfg.marketing;
+  if (MKT) ['text', 'textNoMedia'].forEach(function (k) { T[k] = T[k].replace(/ (Nothing|Niets)/, ' ' + T.marketingSentence + ' $1'); });
 
   // ── cookies ─────────────────────────────────────────────────────────────────────────────────
   function getCookie(name) {
@@ -85,6 +96,13 @@
       document.cookie = name + '=; Path=/; Max-Age=0' + (d ? '; Domain=' + d : '');
     });
   }
+  // evive #397: cookies of the usual ad platforms (Google Ads, Meta, LinkedIn, Microsoft) on this site's domain.
+  function deleteMarketingCookies() {
+    document.cookie.split(';').forEach(function (c) {
+      var name = c.split('=')[0].trim();
+      if (/^(_gcl_.+|_fbp|_fbc|li_fat_id|_uetsid|_uetvid)$/.test(name)) deleteCookie(name);
+    });
+  }
   function deleteAnalyticsCookies() {
     document.cookie.split(';').forEach(function (c) {
       var name = c.split('=')[0].trim();
@@ -98,12 +116,13 @@
     try {
       var o = JSON.parse(decodeURIComponent(raw));
       if (o.v !== 1 || o.r !== (cfg.revision || 1)) return null; // new revision: ask again
-      return { analytics: !!o.a, media: !!o.m };
+      if (MKT && o.k === undefined) return null; // the site added Marketing after this choice: ask again (#397)
+      return { analytics: !!o.a, media: !!o.m, marketing: MKT && !!o.k };
     } catch (e) { return null; }
   }
   function storeChoice(c) {
     setCookie(COOKIE, encodeURIComponent(JSON.stringify({
-      v: 1, r: cfg.revision || 1, a: c.analytics ? 1 : 0, m: c.media ? 1 : 0, t: Math.floor(Date.now() / 1000)
+      v: 1, r: cfg.revision || 1, a: c.analytics ? 1 : 0, m: c.media ? 1 : 0, k: c.marketing ? 1 : 0, t: Math.floor(Date.now() / 1000)
     })), (cfg.maxAgeDays || 180) * 86400);
   }
 
@@ -187,23 +206,27 @@
   }
   function apply(c, changed, later) {
     window.invaiseCheckoutAnalyticsConsent = !!(c && c.analytics);
-    gtag('consent', 'update', { analytics_storage: c && c.analytics ? 'granted' : 'denied' });
-    if (c && c.analytics) { if (later) loadGtmLater(); else loadGtm(); } else deleteAnalyticsCookies();
+    var ads = MKT && c && c.marketing ? 'granted' : 'denied';
+    gtag('consent', 'update', { analytics_storage: c && c.analytics ? 'granted' : 'denied',
+      ad_storage: ads, ad_user_data: ads, ad_personalization: ads });
+    if (c && (c.analytics || (MKT && c.marketing))) { if (later) loadGtmLater(); else loadGtm(); }
+    if (!(c && c.analytics)) deleteAnalyticsCookies();
+    if (!(MKT && c && c.marketing)) deleteMarketingCookies();
     if (c && c.media) heldBackFrames().forEach(loadFrame);
     if (changed) {
-      var detail = { analytics: !!(c && c.analytics), media: !!(c && c.media) };
+      var detail = { analytics: !!(c && c.analytics), media: !!(c && c.media), marketing: !!(MKT && c && c.marketing) };
       try { document.dispatchEvent(new CustomEvent('evive:consent', { detail: detail })); } catch (e) { /* very old browsers */ }
-      window.dataLayer.push({ event: 'evive_consent_update', evive_consent_analytics: detail.analytics, evive_consent_media: detail.media });
+      window.dataLayer.push({ event: 'evive_consent_update', evive_consent_analytics: detail.analytics, evive_consent_media: detail.media, evive_consent_marketing: detail.marketing });
     }
   }
   function decide(c) {
-    choice = { analytics: !!c.analytics, media: !!c.media };
+    choice = { analytics: !!c.analytics, media: !!c.media, marketing: MKT && !!c.marketing };
     storeChoice(choice);
     apply(choice, true);
     hide();
     // Tag Manager cannot be unloaded: after a withdrawal, reload so it is gone from this page too
     // (otherwise its tags keep sending cookieless pings until the next page).
-    if (!choice.analytics && gtmLoaded) location.reload();
+    if (!choice.analytics && !choice.marketing && gtmLoaded) location.reload();
   }
 
   // ── banner ──────────────────────────────────────────────────────────────────────────────────
@@ -226,7 +249,7 @@
       '<div class="evive-cb-inner">' +
         '<p class="evive-cb-title">' + T.title + '</p>' +
         '<p class="evive-cb-text">' + (cfg.media ? T.text : T.textNoMedia) + privacy + '</p>' +
-        '<div class="evive-cb-prefs" hidden>' + row('necessary', true) + row('analytics') + (cfg.media ? row('media') : '') + '</div>' +
+        '<div class="evive-cb-prefs" hidden>' + row('necessary', true) + row('analytics') + (MKT ? row('marketing') : '') + (cfg.media ? row('media') : '') + '</div>' +
         '<div class="evive-cb-buttons">' +
           '<button type="button" class="evive-cb-btn" data-act="reject">' + T.reject + '</button>' +
           '<button type="button" class="evive-cb-btn evive-cb-btn-plain" data-act="settings">' + T.settings + '</button>' +
@@ -236,8 +259,8 @@
       '</div>';
     el.addEventListener('click', function (e) {
       var act = e.target.getAttribute && e.target.getAttribute('data-act');
-      if (act === 'accept') decide({ analytics: true, media: true });
-      else if (act === 'reject') decide({ analytics: false, media: false });
+      if (act === 'accept') decide({ analytics: true, media: true, marketing: true });
+      else if (act === 'reject') decide({ analytics: false, media: false, marketing: false });
       else if (act === 'settings') showPrefs();
       else if (act === 'save') {
         var c = {};
@@ -268,7 +291,7 @@
   // ── public API ──────────────────────────────────────────────────────────────────────────────
   window.eviveConsent = {
     get: function (cat) { return !!(choice && choice[cat]); },
-    choice: function () { return choice ? { analytics: choice.analytics, media: choice.media } : null; },
+    choice: function () { return choice ? { analytics: choice.analytics, media: choice.media, marketing: !!choice.marketing } : null; },
     set: function (c) { decide(c || {}); },
     open: function () { show(true); }
   };

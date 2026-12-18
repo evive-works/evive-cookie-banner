@@ -35,6 +35,15 @@ require_once EVIVE_CB_DIR . 'includes/settings.php';
 const EVIVE_CB_ANALYTICS_HOSTS = ['www.googletagmanager.com', 'googletagmanager.com', 'www.google-analytics.com', 'google-analytics.com'];
 const EVIVE_CB_MEDIA_HOSTS     = ['www.youtube.com', 'youtube.com', 'www.youtube-nocookie.com', 'youtube-nocookie.com', 'player.vimeo.com'];
 
+// evive #397: the language of this (sub)site, and the banner language the server can know (for the shortcode).
+function evive_cb_site_lang() {
+    return strpos((string) determine_locale(), 'nl') === 0 ? 'nl' : 'en';
+}
+function evive_cb_lang() {
+    $l = evive_cb_option('language');
+    return $l === 'site' ? evive_cb_site_lang() : ($l === 'nl' ? 'nl' : 'en');
+}
+
 function evive_cb_active() {
     if (is_admin() || wp_doing_ajax() || (defined('REST_REQUEST') && REST_REQUEST) || is_feed()) return false;
     return evive_cb_option('mode') !== 'off';
@@ -57,6 +66,8 @@ add_action('wp_enqueue_scripts', function () {
         'maxAgeDays' => 180,
         'media'      => (bool) evive_cb_option('block_media'),
         'purpose'    => evive_cb_option('purpose'),
+        'marketing'  => (bool) evive_cb_option('marketing'),
+        'siteLanguage' => evive_cb_site_lang(),
     ]) . ';', 'before');
 }, 1);
 
@@ -97,6 +108,6 @@ function evive_cb_hold_back_embeds($html) {
 // #cookie-settings (e.g. in a theme footer) does the same.
 add_shortcode('evive_cookie_settings', function ($atts) {
     $atts = shortcode_atts(['label' => ''], $atts, 'evive_cookie_settings');
-    $label = $atts['label'] !== '' ? $atts['label'] : (evive_cb_option('language') === 'nl' ? 'Cookie-instellingen' : 'Cookie settings');
+    $label = $atts['label'] !== '' ? $atts['label'] : (evive_cb_lang() === 'nl' ? 'Cookie-instellingen' : 'Cookie settings');
     return '<a href="#cookie-settings" class="evive-cb-settings-link">' . esc_html($label) . '</a>';
 });

@@ -1,11 +1,13 @@
-/* evive Cookie Banner. Colours can be overridden per site with these custom properties. */
+/* evive Cookie Banner. Colours can be overridden per site with these custom properties. They follow the theme's
+   preset colours and body font when it has them (evive-base and its child themes: base, contrast, muted, border,
+   primary, primary-contrast; evive #397); other themes get the neutral fallbacks. */
 #evive-cb {
-  --evive-cb-bg: #ffffff;
-  --evive-cb-fg: #1f2933;
-  --evive-cb-muted: #52606d;
-  --evive-cb-border: #d9e2ec;
-  --evive-cb-btn-bg: #1f2933;
-  --evive-cb-btn-fg: #ffffff;
+  --evive-cb-bg: var(--wp--preset--color--base, #ffffff);
+  --evive-cb-fg: var(--wp--preset--color--contrast, #1f2933);
+  --evive-cb-muted: var(--wp--preset--color--muted, #52606d);
+  --evive-cb-border: var(--wp--preset--color--border, #d9e2ec);
+  --evive-cb-btn-bg: var(--wp--preset--color--primary, #1f2933);
+  --evive-cb-btn-fg: var(--wp--preset--color--primary-contrast, #ffffff);
   position: fixed;
   left: 16px;
   right: 16px;
@@ -18,7 +20,7 @@
   border: 1px solid var(--evive-cb-border);
   border-radius: 10px;
   box-shadow: 0 10px 30px rgba(15, 23, 42, 0.18);
-  font: 14px/1.5 -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Helvetica, Arial, sans-serif;
+  font: 14px/1.5 var(--wp--preset--font-family--body, -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Helvetica, Arial, sans-serif);
   text-align: left;
 }
 #evive-cb[hidden] { display: none; }
