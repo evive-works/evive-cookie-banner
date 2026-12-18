@@ -11,6 +11,7 @@ function evive_cb_defaults() {
         'privacy_url' => '',        // empty: WordPress' own privacy policy page
         'revision'    => 1,         // raise to ask every visitor again (e.g. new cookies)
         'block_media' => 1,         // hold back YouTube/Vimeo embeds until the visitor loads them
+        'purpose'     => 'sales',   // visitors | leads | sales: what the banner says analytics is for (#750)
     ];
 }
 
@@ -30,6 +31,7 @@ function evive_cb_sanitize($in) {
         'privacy_url' => esc_url_raw(trim((string) ($in['privacy_url'] ?? ''))),
         'revision'    => max(1, (int) ($in['revision'] ?? 1)),
         'block_media' => empty($in['block_media']) ? 0 : 1,
+        'purpose'     => in_array($in['purpose'] ?? '', ['visitors', 'leads', 'sales'], true) ? $in['purpose'] : $d['purpose'],
     ];
 }
 
@@ -67,6 +69,14 @@ function evive_cb_render_settings() {
                             <option value="<?php echo esc_attr($v); ?>" <?php selected($o['language'], $v); ?>><?php echo esc_html($l); ?></option>
                         <?php endforeach; ?>
                     </select>
+                </td></tr>
+                <tr><th scope="row">Analytics purpose</th><td>
+                    <select name="<?php echo esc_attr($f('purpose')); ?>">
+                        <?php foreach (['sales' => 'Visitors and sales (shop)', 'leads' => 'Visitors and enquiries (lead site)', 'visitors' => 'Visitors only'] as $v => $l): ?>
+                            <option value="<?php echo esc_attr($v); ?>" <?php selected($o['purpose'], $v); ?>><?php echo esc_html($l); ?></option>
+                        <?php endforeach; ?>
+                    </select>
+                    <p class="description">What the banner tells visitors analytics is for: "…to see which pages and channels bring visitors and sales / visitors and enquiries / visitors". No new cookies, so no new consent needed.</p>
                 </td></tr>
                 <tr><th scope="row">Google Tag Manager ID</th><td>
                     <input type="text" class="regular-text" name="<?php echo esc_attr($f('gtm_id')); ?>" value="<?php echo esc_attr($o['gtm_id']); ?>" placeholder="GTM-XXXXXXX">

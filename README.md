@@ -4,7 +4,8 @@ A small consent banner of the evive family, for our own and our customers' WordP
 service.
 
 - **Nothing non-essential before consent.** Google Tag Manager is only loaded after the visitor accepts analytics.
-  Google Consent Mode v2 starts as "denied". YouTube/Vimeo iframes are sent with `src="about:blank"`, and the real
+  Google Consent Mode v2 starts as "denied". For a returning visitor who already accepted, Tag Manager loads after
+  the page has loaded (when the browser is idle), so it doesn't slow the page down. YouTube/Vimeo iframes are sent with `src="about:blank"`, and the real
   address loads only after consent or a click on "Load video" (YouTube then via youtube-nocookie.com). DNS/preconnect
   hints to those hosts are removed.
 - **Without video embeds** (setting "Video embeds" off) the banner leaves out the External media category and the sentence about videos.
@@ -24,6 +25,8 @@ service.
   - Off.
   - Preview: only for a tester who opened a page with `?evive_cb_preview=1`; `=0` stops it.
   - Live: every visitor.
+- **Analytics purpose:** visitors and sales (default), visitors and enquiries (lead sites), or visitors only: the
+  wording of the banner and the Analytics category.
 - **Language**, **Google Tag Manager ID**, **Privacy policy URL**, **Video embeds** (hold back yes/no),
   **Consent revision**.
 

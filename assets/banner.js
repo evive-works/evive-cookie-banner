@@ -15,8 +15,8 @@
   var TEXTS = {
     en: {
       title: 'Cookies on this website',
-      text: 'We use necessary cookies to make this website work. With your permission we also use analytics cookies (Google Analytics) to see which pages and channels bring visitors and sales, and we load videos from external platforms. Nothing is used before you choose.',
-      textNoMedia: 'We use necessary cookies to make this website work. With your permission we also use analytics cookies (Google Analytics) to see which pages and channels bring visitors and sales. Nothing is used before you choose.',
+      text: 'We use necessary cookies to make this website work. With your permission we also use analytics cookies (Google Analytics) to see which pages and channels bring {goal}, and we load videos from external platforms. Nothing is used before you choose.',
+      textNoMedia: 'We use necessary cookies to make this website work. With your permission we also use analytics cookies (Google Analytics) to see which pages and channels bring {goal}. Nothing is used before you choose.',
       privacy: 'Privacy policy',
       accept: 'Accept all',
       reject: 'Reject all',
@@ -25,7 +25,7 @@
       necessary: 'Necessary',
       necessaryText: 'Needed for the website to work, for example to remember this choice. Always on.',
       analytics: 'Analytics',
-      analyticsText: 'Google Analytics, via Google Tag Manager: which pages are visited and which channels bring visitors and purchases. Sets the cookies _ga and _ga_*.',
+      analyticsText: 'Google Analytics, via Google Tag Manager: which pages are visited and which channels bring {goal}. Sets the cookies _ga and _ga_*.',
       media: 'External media',
       mediaText: 'Videos from YouTube or Vimeo. These platforms set their own cookies when a video loads.',
       always: 'Always on',
@@ -35,8 +35,8 @@
     },
     nl: {
       title: 'Cookies op deze website',
-      text: 'We gebruiken noodzakelijke cookies om deze website te laten werken. Met je toestemming gebruiken we ook analytische cookies (Google Analytics) om te zien welke pagina’s en kanalen bezoekers en aankopen opleveren, en laden we video’s van externe platforms. Niets daarvan gebeurt voordat je kiest.',
-      textNoMedia: 'We gebruiken noodzakelijke cookies om deze website te laten werken. Met je toestemming gebruiken we ook analytische cookies (Google Analytics) om te zien welke pagina’s en kanalen bezoekers en aankopen opleveren. Niets daarvan gebeurt voordat je kiest.',
+      text: 'We gebruiken noodzakelijke cookies om deze website te laten werken. Met je toestemming gebruiken we ook analytische cookies (Google Analytics) om te zien welke pagina’s en kanalen {goal} opleveren, en laden we video’s van externe platforms. Niets daarvan gebeurt voordat je kiest.',
+      textNoMedia: 'We gebruiken noodzakelijke cookies om deze website te laten werken. Met je toestemming gebruiken we ook analytische cookies (Google Analytics) om te zien welke pagina’s en kanalen {goal} opleveren. Niets daarvan gebeurt voordat je kiest.',
       privacy: 'Privacyverklaring',
       accept: 'Alles accepteren',
       reject: 'Alles weigeren',
@@ -45,7 +45,7 @@
       necessary: 'Noodzakelijk',
       necessaryText: 'Nodig om de website te laten werken, bijvoorbeeld om deze keuze te onthouden. Altijd aan.',
       analytics: 'Statistieken',
-      analyticsText: 'Google Analytics, via Google Tag Manager: welke pagina’s bezocht worden en welke kanalen bezoekers en aankopen opleveren. Plaatst de cookies _ga en _ga_*.',
+      analyticsText: 'Google Analytics, via Google Tag Manager: welke pagina’s bezocht worden en welke kanalen {goal} opleveren. Plaatst de cookies _ga en _ga_*.',
       media: 'Externe media',
       mediaText: 'Video’s van YouTube of Vimeo. Deze platforms plaatsen hun eigen cookies zodra een video laadt.',
       always: 'Altijd aan',
@@ -58,6 +58,13 @@
     ? (/^nl\b/i.test(navigator.language || '') ? 'nl' : 'en')
     : (cfg.language === 'nl' ? 'nl' : 'en');
   var T = TEXTS[lang];
+  // evive #750: what analytics is for on this site (Settings → Analytics purpose).
+  var GOALS = {
+    en: { visitors: 'visitors', leads: 'visitors and enquiries', sales: 'visitors and sales' },
+    nl: { visitors: 'bezoekers', leads: 'bezoekers en aanvragen', sales: 'bezoekers en aankopen' }
+  };
+  var goal = GOALS[lang][cfg.purpose] || GOALS[lang].sales;
+  ['text', 'textNoMedia', 'analyticsText'].forEach(function (k) { T[k] = T[k].replace('{goal}', goal); });
 
   // ── cookies ─────────────────────────────────────────────────────────────────────────────────
   function getCookie(name) {
@@ -171,10 +178,17 @@
 
   // ── applying a choice ───────────────────────────────────────────────────────────────────────
   var choice = readChoice();
-  function apply(c, changed) {
+  // evive #752: for a returning visitor who already accepted, Tag Manager waits until the page has
+  // loaded and the browser is idle, so it does not compete with the page. A fresh Accept loads it at once.
+  // Nothing is lost: dataLayer pushes made before it arrives are processed when it starts.
+  function loadGtmLater() {
+    var go = function () { (window.requestIdleCallback || function (f) { setTimeout(f, 1); })(loadGtm, { timeout: 2000 }); };
+    if (document.readyState === 'complete') go(); else window.addEventListener('load', go);
+  }
+  function apply(c, changed, later) {
     window.invaiseCheckoutAnalyticsConsent = !!(c && c.analytics);
     gtag('consent', 'update', { analytics_storage: c && c.analytics ? 'granted' : 'denied' });
-    if (c && c.analytics) loadGtm(); else deleteAnalyticsCookies();
+    if (c && c.analytics) { if (later) loadGtmLater(); else loadGtm(); } else deleteAnalyticsCookies();
     if (c && c.media) heldBackFrames().forEach(loadFrame);
     if (changed) {
       var detail = { analytics: !!(c && c.analytics), media: !!(c && c.media) };
@@ -259,7 +273,7 @@
     open: function () { show(true); }
   };
 
-  apply(choice, false); // before DOM ready: GTM starts as early as possible for returning visitors
+  apply(choice, false, true); // consent state right away; GTM after page load for returning visitors (#752)
   function onReady() {
     if (cfg.media) placeholders();
     if (choice && choice.media) heldBackFrames().forEach(loadFrame);

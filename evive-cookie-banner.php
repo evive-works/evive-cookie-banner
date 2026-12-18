@@ -56,6 +56,7 @@ add_action('wp_enqueue_scripts', function () {
         'revision'   => (int) evive_cb_option('revision'),
         'maxAgeDays' => 180,
         'media'      => (bool) evive_cb_option('block_media'),
+        'purpose'    => evive_cb_option('purpose'),
     ]) . ';', 'before');
 }, 1);
 
